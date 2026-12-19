@@ -84,7 +84,7 @@ const DESA_TO_PKM = {
   "Ulumanda": "PKM Ulumanda"
 };
 
-// 2. Data Dummy Capaian per Puskesmas (bisa diganti lewat unggah CSV)
+// 2. Data Dummy Capaian per Puskesmas (otomatis berganti saat unggah CSV)
 let PKM_DATA = {
   "PKM Banggae I": { capaian_spm: 92.4, cakupan_phbs: 78.5, cakupan_imunisasi: 95.1 },
   "PKM Banggae II": { capaian_spm: 88.0, cakupan_phbs: 71.2, cakupan_imunisasi: 90.4 },
@@ -105,7 +105,7 @@ const INDICATOR_LABELS = {
   cakupan_imunisasi: "Imunisasi Dasar (%)"
 };
 
-// 3. Aturan Warna & Range Default (bisa diubah manual dari panel sidebar)
+// 3. Aturan Warna & Range Default
 let colorRules = [
   { min: 90, label: "Sangat Baik", color: "#0f766e" },
   { min: 80, label: "Baik", color: "#22c55e" },
@@ -114,12 +114,13 @@ let colorRules = [
   { min: 0, label: "Perlu Perhatian", color: "#ef4444" }
 ];
 
-// 4. Inisialisasi Peta Leaflet (Tanpa CARTO / Bebas API Key)
+// 4. Inisialisasi Peta Leaflet (OpenStreetMap Standar — Tanpa API Key)
 const map = L.map("map").setView([-3.25, 118.92], 10);
 
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
-  maxZoom: 19
+  maxZoom: 19,
+  crossOrigin: true
 }).addTo(map);
 
 let geojsonLayer = null;
@@ -133,6 +134,7 @@ const resetViewBtn = document.getElementById("resetViewBtn");
 const statusBadge = document.getElementById("statusBadge");
 const summaryTableBody = document.getElementById("summaryTableBody");
 const csvInput = document.getElementById("csvInput");
+const downloadTemplateBtn = document.getElementById("downloadTemplateBtn");
 const colorRulesContainer = document.getElementById("colorRulesContainer");
 const addRuleBtn = document.getElementById("addRuleBtn");
 const applyRulesBtn = document.getElementById("applyRulesBtn");
@@ -161,14 +163,12 @@ function getIndicatorValue(pkmName) {
   return row ? Number(row[key]) : null;
 }
 
-// Data dummy variasi per Desa (konsisten)
 function getDesaValue(desa, pkm, key) {
   const base = PKM_DATA[pkm] ? Number(PKM_DATA[pkm][key]) : 75;
   const offset = ((desa.length % 7) - 3) * 1.8;
   return Math.max(0, Math.min(100, base + offset));
 }
 
-// Hitung rata-rata per Kecamatan dari desa di dalamnya
 function getKecValue(kecName, key) {
   if (!rawGeojsonData) return null;
   const matching = rawGeojsonData.features.filter(
@@ -183,7 +183,6 @@ function getKecValue(kecName, key) {
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
 
-// Dapatkan grup & nilai sesuai tingkat tampilan
 function getFeatureGroupInfo(props = {}) {
   const level = levelSelect ? levelSelect.value : "pkm";
   const key = indicatorSelect.value;
@@ -212,7 +211,6 @@ function getFeatureGroupInfo(props = {}) {
   };
 }
 
-// Fungsi Warna Tematik Dinamis
 function getColor(value) {
   if (value === null || value === undefined || Number.isNaN(value)) return "#cbd5e1";
   const sorted = [...colorRules].sort((a, b) => b.min - a.min);
@@ -220,7 +218,7 @@ function getColor(value) {
   return matched ? matched.color : "#cbd5e1";
 }
 
-// Render Panel Warna & Range di Sidebar
+// Render Panel Warna & Range
 function renderColorRulesUI() {
   if (!colorRulesContainer) return;
   colorRulesContainer.innerHTML = colorRules
@@ -246,7 +244,7 @@ function renderColorRulesUI() {
   });
 }
 
-// Render Legenda Peta Dinamis
+// Legenda Peta di Kiri Bawah
 const legend = L.control({ position: "bottomleft" });
 function updateLegend() {
   const div = document.querySelector(".legend");
@@ -305,13 +303,13 @@ function renderMap() {
           ? info.value.toFixed(1) + "%"
           : "N/A";
 
-      // Popup bersih: hanya Puskesmas, Kecamatan, dan Nilai Capaian
+      // Popup ringkas: Nama Puskesmas, Kecamatan, dan Nilai Capaian
       layer.bindPopup(`
         <div class="popup-title">${info.label}</div>
         <div class="popup-meta">
           <b>Puskesmas:</b> ${pkm}<br/>
           <b>Kecamatan:</b> ${kec}<br/>
-          <b>${INDICATOR_LABELS[indicatorKey]}:</b> ${valText}
+          <b>${INDICATOR_LABELS[indicatorKey] || indicatorKey}:</b> ${valText}
         </div>
       `);
 
@@ -320,7 +318,6 @@ function renderMap() {
           const targetGroup = getFeatureGroupInfo(e.target.feature.properties).groupKey;
           geojsonLayer.eachLayer((lyr) => {
             if (getFeatureGroupInfo(lyr.feature.properties).groupKey === targetGroup) {
-              // Tanpa garis batas desa di dalam: hanya ubah warna sedikit lebih gelap saat di-hover
               lyr.setStyle({
                 fillOpacity: 1,
                 weight: level === "desa" ? 2 : 0.4,
@@ -386,14 +383,13 @@ function updateSidebar() {
 
   summaryTableBody.querySelectorAll("tr").forEach((tr) => {
     tr.addEventListener("click", () => {
-      const pkm = tr.dataset.pkm;
-      pkmFilter.value = pkm;
+      pkmFilter.value = tr.dataset.pkm;
       renderMap();
     });
   });
 }
 
-// Event Listeners
+// Event Listeners Filter & Warna
 if (levelSelect) levelSelect.addEventListener("change", renderMap);
 indicatorSelect.addEventListener("change", renderMap);
 pkmFilter.addEventListener("change", renderMap);
@@ -430,78 +426,32 @@ fetch("Adm_Majene_Desa.geojson")
   })
   .then((data) => {
     rawGeojsonData = data;
-    statusBadge.textContent = "GeoJSON siap (" + data.features.length + " desa)";
     renderMap();
   })
   .catch(() => {
-    statusBadge.textContent = "Gagal memuat Adm_Majene_Desa.geojson dari server.";
+    if (statusBadge) statusBadge.textContent = "Gagal memuat Adm_Majene_Desa.geojson dari server.";
   });
 
-// Unggah CSV Capaian (header: NAMA_PUSKESMAS,capaian_spm,cakupan_phbs,cakupan_imunisasi)
-csvInput.addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (evt) => {
-    const lines = evt.target.result.trim().split(/\r?\n/);
-    if (lines.length < 2) return;
-
-    const headers = lines[0].split(",").map((h) => h.trim());
-    const pkmIdx = headers.findIndex((h) => h.toLowerCase().includes("puskesmas"));
-    if (pkmIdx === -1) {
-      alert("Kolom NAMA_PUSKESMAS tidak ditemukan di file CSV.");
-      return;
-    }
-
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(",").map((c) => c.trim());
-      const pkm = cols[pkmIdx];
-      if (!pkm) continue;
-      if (!PKM_DATA[pkm]) PKM_DATA[pkm] = {};
-      headers.forEach((h, idx) => {
-        if (idx !== pkmIdx && cols[idx] !== undefined && cols[idx] !== "") {
-          PKM_DATA[pkm][h] = Number(cols[idx]);
-        }
-      });
-    }
-
-    statusBadge.textContent = "Data CSV berhasil diterapkan!";
-    renderMap();
-  };
-  reader.readAsText(file);
-});
-
-// Inisialisasi UI Warna
-renderColorRulesUI();
-
 // Tombol Download Template CSV
-const downloadTemplateBtn = document.getElementById("downloadTemplateBtn");
-
 if (downloadTemplateBtn) {
   downloadTemplateBtn.addEventListener("click", () => {
-    // Header kolom sesuai yang dibaca oleh sistem
     const headers = [
       "NAMA_PUSKESMAS",
       "capaian_spm",
       "cakupan_phbs",
       "cakupan_imunisasi"
     ];
-
-    // Isi baris dengan 11 nama Puskesmas dan contoh angka dari data aktif
     const rows = Object.entries(PKM_DATA).map(([pkm, vals]) => [
       pkm,
       vals.capaian_spm ?? "",
       vals.cakupan_phbs ?? "",
       vals.cakupan_imunisasi ?? ""
     ]);
-
-    // Gabungkan menjadi format CSV
     const csvContent = [
       headers.join(","),
       ...rows.map((r) => r.join(","))
     ].join("\n");
 
-    // Buat file unduhan otomatis
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -511,6 +461,7 @@ if (downloadTemplateBtn) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+
     alert(
       "Template CSV berhasil diunduh!\n\n" +
       "Catatan penting:\n" +
@@ -521,7 +472,7 @@ if (downloadTemplateBtn) {
   });
 }
 
-// Unggah CSV Capaian Dinamis (bebas nama & jumlah kolom indikator)
+// Unggah CSV Capaian Dinamis (bebas nama & jumlah kolom, dukung , atau ; dan PKM/Puskesmas)
 csvInput.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -535,26 +486,21 @@ csvInput.addEventListener("change", (e) => {
     }
 
     const cleanCell = (str) => str.replace(/^"|"$/g, "").trim();
-
-    // Deteksi otomatis pemisah kolom (; untuk Excel Indonesia, , untuk standar)
     const delimiter = lines[0].includes(";") ? ";" : ",";
     const headers = lines[0].split(delimiter).map(cleanCell);
 
-    // Cari kolom wilayah Puskesmas (fleksibel: mengandung kata puskesmas, pkm, atau nama)
     let pkmIdx = headers.findIndex((h) => {
       const low = h.toLowerCase();
       return low.includes("puskesmas") || low.includes("pkm");
     });
-    if (pkmIdx === -1) pkmIdx = 0; // fallback ke kolom pertama jika tidak ada label puskesmas
+    if (pkmIdx === -1) pkmIdx = 0;
 
-    // Ambil semua kolom selain kolom Puskesmas sebagai indikator dinamis
     const newIndicators = headers.filter((_, idx) => idx !== pkmIdx && headers[idx] !== "");
     if (!newIndicators.length) {
       alert("Tidak ada kolom indikator yang ditemukan di CSV.");
       return;
     }
 
-    // Kosongkan & bangun ulang daftar indikator di dropdown Pilih Indikator
     Object.keys(INDICATOR_LABELS).forEach((k) => delete INDICATOR_LABELS[k]);
     indicatorSelect.innerHTML = "";
     newIndicators.forEach((colName) => {
@@ -565,14 +511,17 @@ csvInput.addEventListener("change", (e) => {
       indicatorSelect.appendChild(opt);
     });
 
-    // Pencocokan nama Puskesmas yang fleksibel (abaikan spasi/huruf besar-kecil)
-    const normalizeKey = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normalizeKey = (s) =>
+      s
+        .toLowerCase()
+        .replace(/\b(uptd|puskesmas|pkm)\b/g, "")
+        .replace(/[^a-z0-9]/g, "");
+
     const pkmLookup = {};
     Object.keys(PKM_DATA).forEach((name) => {
       pkmLookup[normalizeKey(name)] = name;
     });
 
-    // Reset data lama agar hanya berisi data dari CSV yang baru diunggah
     const newData = {};
     let updatedRows = 0;
 
@@ -596,8 +545,6 @@ csvInput.addEventListener("change", (e) => {
     }
 
     PKM_DATA = newData;
-
-    // Pilih indikator pertama secara otomatis & perbarui peta + sidebar
     indicatorSelect.value = newIndicators[0];
     csvInput.value = "";
     renderMap();
@@ -609,3 +556,172 @@ csvInput.addEventListener("change", (e) => {
   };
   reader.readAsText(file);
 });
+
+// =========================================
+// JENDELA LAYOUT PRINT (MODAL)
+// =========================================
+const openPrintLayoutBtn = document.getElementById("openPrintLayoutBtn");
+const closePrintModalBtn = document.getElementById("closePrintModalBtn");
+const printModal = document.getElementById("printModal");
+const printCanvasArea = document.getElementById("printCanvasArea");
+const previewMapImg = document.getElementById("previewMapImg");
+const previewLegend = document.getElementById("previewLegend");
+
+const printTitleInput = document.getElementById("printTitleInput");
+const printSubtitleInput = document.getElementById("printSubtitleInput");
+const printOrientation = document.getElementById("printOrientation");
+const printSourceInput = document.getElementById("printSourceInput");
+
+const toggleCompass = document.getElementById("toggleCompass");
+const toggleScale = document.getElementById("toggleScale");
+const toggleLegend = document.getElementById("toggleLegend");
+const toggleBorder = document.getElementById("toggleBorder");
+
+const downloadPrintJpgBtn = document.getElementById("downloadPrintJpgBtn");
+const downloadPrintPdfBtn = document.getElementById("downloadPrintPdfBtn");
+
+function getEstimatedScaleLabel() {
+  const y = map.getSize().y / 2;
+  const maxMeters = map.distance(
+    map.containerPointToLatLng([0, y]),
+    map.containerPointToLatLng([80, y])
+  );
+  if (maxMeters >= 1000) {
+    return `0 — ${(maxMeters / 1000).toFixed(1).replace(/\.0$/, "")} km`;
+  }
+  return `0 — ${Math.round(maxMeters)} m`;
+}
+
+function syncPrintPreview() {
+  document.getElementById("previewTitle").textContent = printTitleInput.value;
+  document.getElementById("previewSubtitle").textContent = printSubtitleInput.value;
+  document.getElementById("previewSource").textContent = printSourceInput.value;
+  document.getElementById("previewDate").textContent = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+
+  printCanvasArea.classList.remove("landscape", "portrait");
+  printCanvasArea.classList.add(printOrientation.value);
+
+  document.getElementById("previewCompass").classList.toggle("hidden", !toggleCompass.checked);
+  document.getElementById("previewScale").classList.toggle("hidden", !toggleScale.checked);
+  previewLegend.classList.toggle("hidden", !toggleLegend.checked);
+  document.getElementById("previewMapFrame").classList.toggle("with-border", toggleBorder.checked);
+}
+
+if (openPrintLayoutBtn) {
+  openPrintLayoutBtn.addEventListener("click", async () => {
+    openPrintLayoutBtn.textContent = "Menyiapkan...";
+    try {
+      const mapEl = document.getElementById("map");
+      const zoomCtrl = document.querySelector(".leaflet-control-zoom");
+      const origLegend = document.querySelector(".legend");
+
+      if (zoomCtrl) zoomCtrl.style.display = "none";
+      if (origLegend) origLegend.style.display = "none";
+
+      const canvas = await html2canvas(mapEl, {
+        useCORS: true,
+        allowTaint: false,
+        scale: 2,
+        backgroundColor: "#e2e8f0"
+      });
+
+      if (zoomCtrl) zoomCtrl.style.display = "";
+      if (origLegend) origLegend.style.display = "";
+
+      previewMapImg.src = canvas.toDataURL("image/png");
+      if (origLegend) previewLegend.innerHTML = origLegend.innerHTML;
+
+      const activeInd = INDICATOR_LABELS[indicatorSelect.value] || indicatorSelect.value;
+      printTitleInput.value = `Peta Tematik ${activeInd}`;
+      document.getElementById("previewScaleText").textContent = getEstimatedScaleLabel();
+
+      syncPrintPreview();
+      printModal.classList.remove("hidden");
+    } catch (err) {
+      alert("Gagal menyiapkan pratinjau peta. Coba beberapa saat lagi.");
+      console.error(err);
+    } finally {
+      openPrintLayoutBtn.textContent = "Layout Print";
+    }
+  });
+}
+
+if (closePrintModalBtn) {
+  closePrintModalBtn.addEventListener("click", () => printModal.classList.add("hidden"));
+}
+
+[
+  printTitleInput,
+  printSubtitleInput,
+  printOrientation,
+  printSourceInput,
+  toggleCompass,
+  toggleScale,
+  toggleLegend,
+  toggleBorder
+].forEach((el) => {
+  if (el) {
+    el.addEventListener("input", syncPrintPreview);
+    el.addEventListener("change", syncPrintPreview);
+  }
+});
+
+if (downloadPrintJpgBtn) {
+  downloadPrintJpgBtn.addEventListener("click", async () => {
+    downloadPrintJpgBtn.textContent = "Memproses...";
+    try {
+      const canvas = await html2canvas(printCanvasArea, {
+        scale: 2,
+        backgroundColor: "#ffffff"
+      });
+      const link = document.createElement("a");
+      link.download = `Layout_Peta_${(indicatorSelect.value || "majene").replace(/\s+/g, "_")}.jpg`;
+      link.href = canvas.toDataURL("image/jpeg", 0.94);
+      link.click();
+    } finally {
+      downloadPrintJpgBtn.textContent = "Unduh JPG";
+    }
+  });
+}
+
+if (downloadPrintPdfBtn) {
+  downloadPrintPdfBtn.addEventListener("click", async () => {
+    downloadPrintPdfBtn.textContent = "Memproses...";
+    try {
+      const canvas = await html2canvas(printCanvasArea, {
+        scale: 2,
+        backgroundColor: "#ffffff"
+      });
+      const imgData = canvas.toDataURL("image/jpeg", 0.94);
+      const { jsPDF } = window.jspdf;
+      const orientation = printOrientation.value;
+      const pdf = new jsPDF({ orientation, unit: "mm", format: "a4" });
+
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margin = 8;
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+      const ratio = canvas.width / canvas.height;
+
+      let w = maxW;
+      let h = w / ratio;
+      if (h > maxH) {
+        h = maxH;
+        w = h * ratio;
+      }
+
+      pdf.addImage(imgData, "JPEG", (pageW - w) / 2, (pageH - h) / 2, w, h);
+      pdf.save(`Layout_Peta_${(indicatorSelect.value || "majene").replace(/\s+/g, "_")}.pdf`);
+    } finally {
+      downloadPrintPdfBtn.textContent = "Unduh PDF";
+    }
+  });
+}
+
+// Inisialisasi UI Warna
+renderColorRulesUI();
