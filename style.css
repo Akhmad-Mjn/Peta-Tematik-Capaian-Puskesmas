@@ -161,6 +161,24 @@ body {
   background: #fff;
 }
 
+.label-toggles {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.label-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 /* Pengaturan Warna & Range Manual */
 .color-rules {
   display: flex;
