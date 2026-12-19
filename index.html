@@ -11,7 +11,7 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 
   <!-- html2canvas & jsPDF untuk Layout Print JPG / PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -65,6 +65,11 @@
         <select id="pkmFilter" class="select-input">
           <option value="ALL">Semua Puskesmas (11)</option>
         </select>
+
+        <div class="label-toggles">
+          <label><input type="checkbox" id="showPkmLabel" checked /> Tampilkan Nama Puskesmas</label>
+          <label><input type="checkbox" id="showValueLabel" checked /> Tampilkan Persentase (%)</label>
+        </div>
 
         <button id="resetViewBtn" class="btn btn-outline full-width">
           Reset Tampilan Peta
@@ -199,6 +204,6 @@
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>
