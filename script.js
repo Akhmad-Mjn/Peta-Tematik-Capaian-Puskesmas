@@ -247,7 +247,7 @@ function renderColorRulesUI() {
 }
 
 // Render Legenda Peta Dinamis
-const legend = L.control({ position: "bottomright" });
+const legend = L.control({ position: "bottomleft" });
 function updateLegend() {
   const div = document.querySelector(".legend");
   if (!div) return;
