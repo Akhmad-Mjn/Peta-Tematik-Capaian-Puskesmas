@@ -297,7 +297,6 @@ function renderMap() {
     },
     onEachFeature: (feature, layer) => {
       const props = feature.properties || {};
-      const desa = getDesaName(props) || "-";
       const kec = props.WADMKC || "-";
       const pkm = getPkmName(props);
       const info = getFeatureGroupInfo(props);
@@ -306,10 +305,10 @@ function renderMap() {
           ? info.value.toFixed(1) + "%"
           : "N/A";
 
+      // Popup bersih: hanya Puskesmas, Kecamatan, dan Nilai Capaian
       layer.bindPopup(`
         <div class="popup-title">${info.label}</div>
         <div class="popup-meta">
-          <b>Desa/Kel:</b> ${desa}<br/>
           <b>Puskesmas:</b> ${pkm}<br/>
           <b>Kecamatan:</b> ${kec}<br/>
           <b>${INDICATOR_LABELS[indicatorKey]}:</b> ${valText}
@@ -321,7 +320,12 @@ function renderMap() {
           const targetGroup = getFeatureGroupInfo(e.target.feature.properties).groupKey;
           geojsonLayer.eachLayer((lyr) => {
             if (getFeatureGroupInfo(lyr.feature.properties).groupKey === targetGroup) {
-              lyr.setStyle({ weight: 2, color: "#0f172a" });
+              // Tanpa garis batas desa di dalam: hanya ubah warna sedikit lebih gelap saat di-hover
+              lyr.setStyle({
+                fillOpacity: 1,
+                weight: level === "desa" ? 2 : 0.4,
+                color: level === "desa" ? "#0f172a" : getColor(info.value)
+              });
             }
           });
         },
