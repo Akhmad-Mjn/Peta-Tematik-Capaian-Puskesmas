@@ -510,7 +510,7 @@ if (downloadTemplateBtn) {
   });
 }
 
-// Unggah CSV Capaian (otomatis dukung pemisah , atau ; dan desimal , atau .)
+// Unggah CSV Capaian Dinamis (bebas nama & jumlah kolom indikator)
 csvInput.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -523,44 +523,78 @@ csvInput.addEventListener("change", (e) => {
       return;
     }
 
-    // Deteksi otomatis pemisah kolom: titik koma (;) atau koma (,)
-    const delimiter = lines[0].includes(";") ? ";" : ",";
-    const headers = lines[0].split(delimiter).map((h) => h.trim());
-    const pkmIdx = headers.findIndex((h) => h.toLowerCase().includes("puskesmas"));
+    const cleanCell = (str) => str.replace(/^"|"$/g, "").trim();
 
-    if (pkmIdx === -1) {
-      alert(
-        "Kolom NAMA_PUSKESMAS tidak ditemukan. Header yang terbaca: " +
-          headers.join(" | ")
-      );
+    // Deteksi otomatis pemisah kolom (; untuk Excel Indonesia, , untuk standar)
+    const delimiter = lines[0].includes(";") ? ";" : ",";
+    const headers = lines[0].split(delimiter).map(cleanCell);
+
+    // Cari kolom wilayah Puskesmas (fleksibel: mengandung kata puskesmas, pkm, atau nama)
+    let pkmIdx = headers.findIndex((h) => {
+      const low = h.toLowerCase();
+      return low.includes("puskesmas") || low.includes("pkm");
+    });
+    if (pkmIdx === -1) pkmIdx = 0; // fallback ke kolom pertama jika tidak ada label puskesmas
+
+    // Ambil semua kolom selain kolom Puskesmas sebagai indikator dinamis
+    const newIndicators = headers.filter((_, idx) => idx !== pkmIdx && headers[idx] !== "");
+    if (!newIndicators.length) {
+      alert("Tidak ada kolom indikator yang ditemukan di CSV.");
       return;
     }
 
-    let updatedCount = 0;
+    // Kosongkan & bangun ulang daftar indikator di dropdown Pilih Indikator
+    Object.keys(INDICATOR_LABELS).forEach((k) => delete INDICATOR_LABELS[k]);
+    indicatorSelect.innerHTML = "";
+    newIndicators.forEach((colName) => {
+      INDICATOR_LABELS[colName] = colName;
+      const opt = document.createElement("option");
+      opt.value = colName;
+      opt.textContent = colName;
+      indicatorSelect.appendChild(opt);
+    });
+
+    // Pencocokan nama Puskesmas yang fleksibel (abaikan spasi/huruf besar-kecil)
+    const normalizeKey = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const pkmLookup = {};
+    Object.keys(PKM_DATA).forEach((name) => {
+      pkmLookup[normalizeKey(name)] = name;
+    });
+
+    // Reset data lama agar hanya berisi data dari CSV yang baru diunggah
+    const newData = {};
+    let updatedRows = 0;
 
     for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(delimiter).map((c) => c.trim());
-      const pkm = cols[pkmIdx];
-      if (!pkm) continue;
+      const cols = lines[i].split(delimiter).map(cleanCell);
+      const rawPkm = cols[pkmIdx];
+      if (!rawPkm) continue;
 
-      if (!PKM_DATA[pkm]) PKM_DATA[pkm] = {};
+      const pkm = pkmLookup[normalizeKey(rawPkm)] || rawPkm;
+      newData[pkm] = {};
+
       headers.forEach((h, idx) => {
-        if (idx !== pkmIdx && cols[idx] !== undefined && cols[idx] !== "") {
-          // Ubah desimal koma (92,4) menjadi titik (92.4)
-          const cleanVal = cols[idx].replace(",", ".");
-          const numVal = Number(cleanVal);
-          if (!Number.isNaN(numVal)) {
-            PKM_DATA[pkm][h] = numVal;
-          }
+        if (idx === pkmIdx || !cols[idx]) return;
+        const cleanVal = cols[idx].replace(/%/g, "").replace(",", ".").trim();
+        const numVal = Number(cleanVal);
+        if (!Number.isNaN(numVal)) {
+          newData[pkm][h] = numVal;
         }
       });
-      updatedCount++;
+      updatedRows++;
     }
 
-    // Reset input agar file yang sama bisa diunggah ulang kapan saja
+    PKM_DATA = newData;
+
+    // Pilih indikator pertama secara otomatis & perbarui peta + sidebar
+    indicatorSelect.value = newIndicators[0];
     csvInput.value = "";
     renderMap();
-    alert(`Berhasil memperbarui data untuk ${updatedCount} Puskesmas.`);
+    updateSidebar();
+
+    alert(
+      `Berhasil memuat ${updatedRows} Puskesmas dengan ${newIndicators.length} indikator:\n- ${newIndicators.join("\n- ")}`
+    );
   };
   reader.readAsText(file);
 });
