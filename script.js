@@ -469,3 +469,43 @@ csvInput.addEventListener("change", (e) => {
 
 // Inisialisasi UI Warna
 renderColorRulesUI();
+
+// Tombol Download Template CSV
+const downloadTemplateBtn = document.getElementById("downloadTemplateBtn");
+
+if (downloadTemplateBtn) {
+  downloadTemplateBtn.addEventListener("click", () => {
+    // Header kolom sesuai yang dibaca oleh sistem
+    const headers = [
+      "NAMA_PUSKESMAS",
+      "capaian_spm",
+      "cakupan_phbs",
+      "cakupan_imunisasi"
+    ];
+
+    // Isi baris dengan 11 nama Puskesmas dan contoh angka dari data aktif
+    const rows = Object.entries(PKM_DATA).map(([pkm, vals]) => [
+      pkm,
+      vals.capaian_spm ?? "",
+      vals.cakupan_phbs ?? "",
+      vals.cakupan_imunisasi ?? ""
+    ]);
+
+    // Gabungkan menjadi format CSV
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.join(","))
+    ].join("\n");
+
+    // Buat file unduhan otomatis
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "template_capaian_puskesmas_majene.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  });
+}
