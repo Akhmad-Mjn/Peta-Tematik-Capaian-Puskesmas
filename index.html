@@ -11,7 +11,11 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
+
+  <!-- html2canvas & jsPDF untuk Layout Print JPG / PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -20,23 +24,36 @@
       <p>Kabupaten Majene, Provinsi Sulawesi Barat</p>
     </div>
     <div class="header-actions">
-  <button
-    id="downloadTemplateBtn"
-    class="btn btn-outline"
-    title="Jangan mengubah nama Puskesmas di dalam template CSV"
-  >
-    Download Template CSV
-  </button>
-  <label class="btn btn-primary" for="csvInput">
-    Unggah CSV Capaian
-    <input type="file" id="csvInput" accept=".csv" hidden />
-  </label>
-</div>
+      <button id="openPrintLayoutBtn" class="btn btn-outline">Layout Print</button>
+      <button
+        id="downloadTemplateBtn"
+        class="btn btn-outline"
+        title="Jangan mengubah nama Puskesmas di dalam template CSV"
+      >
+        Download Template CSV
+      </button>
+      <label class="btn btn-primary" for="csvInput">
+        Unggah CSV Capaian
+        <input type="file" id="csvInput" accept=".csv" hidden />
+      </label>
+    </div>
   </header>
 
   <main class="app-layout">
+    <section class="map-section">
+      <div id="map"></div>
+      <div id="statusBadge" class="status-badge"></div>
+    </section>
+
     <aside class="sidebar">
       <div class="card">
+        <label for="levelSelect" class="field-label">Tampilkan Berdasarkan</label>
+        <select id="levelSelect" class="select-input">
+          <option value="pkm">Wilayah Puskesmas (11)</option>
+          <option value="kec">Kecamatan (8)</option>
+          <option value="desa">Kelurahan / Desa (82)</option>
+        </select>
+
         <label for="indicatorSelect" class="field-label">Pilih Indikator</label>
         <select id="indicatorSelect" class="select-input">
           <option value="capaian_spm">Capaian SPM (%)</option>
@@ -53,6 +70,7 @@
           Reset Tampilan Peta
         </button>
       </div>
+
       <div class="card">
         <h2>Atur Warna & Range (%)</h2>
         <div id="colorRulesContainer" class="color-rules"></div>
@@ -61,6 +79,7 @@
           <button id="applyRulesBtn" class="btn btn-primary btn-sm">Terapkan</button>
         </div>
       </div>
+
       <div class="card">
         <h2>Ringkasan Wilayah</h2>
         <div class="stat-grid">
@@ -98,20 +117,88 @@
         </div>
       </div>
     </aside>
-
-    <section class="map-section">
-      <div id="map"></div>
-      <div id="statusBadge" class="status-badge">
-        Memuat Adm_Majene_Desa.geojson...
-      </div>
-    </section>
   </main>
+
+  <!-- Modal Layout Print -->
+  <div id="printModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Pengaturan Layout Print Peta</h2>
+        <button id="closePrintModalBtn" class="btn-close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="print-controls">
+          <label class="field-label">Judul Peta</label>
+          <input type="text" id="printTitleInput" class="text-input" value="Peta Tematik Capaian Puskesmas" />
+
+          <label class="field-label">Subjudul</label>
+          <input type="text" id="printSubtitleInput" class="text-input" value="Kabupaten Majene, Sulawesi Barat" />
+
+          <label class="field-label">Orientasi Kertas</label>
+          <select id="printOrientation" class="select-input">
+            <option value="landscape">Landscape (Mendatar)</option>
+            <option value="portrait">Portrait (Tegak)</option>
+          </select>
+
+          <label class="field-label">Sumber / Catatan Kaki</label>
+          <input type="text" id="printSourceInput" class="text-input" value="Sumber: Dinas Kesehatan Kabupaten Majene" />
+
+          <div class="checkbox-group">
+            <label><input type="checkbox" id="toggleCompass" checked /> Tampilkan Kompas</label>
+            <label><input type="checkbox" id="toggleScale" checked /> Tampilkan Skala Peta</label>
+            <label><input type="checkbox" id="toggleLegend" checked /> Tampilkan Legenda</label>
+            <label><input type="checkbox" id="toggleBorder" checked /> Tampilkan Bingkai Peta</label>
+          </div>
+
+          <div class="print-export-actions">
+            <button id="downloadPrintJpgBtn" class="btn btn-secondary full-width">Unduh JPG</button>
+            <button id="downloadPrintPdfBtn" class="btn btn-primary full-width">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="print-preview-wrap">
+          <div id="printCanvasArea" class="print-paper landscape">
+            <div class="paper-header">
+              <h3 id="previewTitle">Peta Tematik Capaian Puskesmas</h3>
+              <p id="previewSubtitle">Kabupaten Majene, Sulawesi Barat</p>
+            </div>
+
+            <div id="previewMapFrame" class="paper-map-frame with-border">
+              <img id="previewMapImg" alt="Pratinjau Peta" />
+
+              <div id="previewCompass" class="map-compass">
+                <div class="compass-n">U</div>
+                <svg viewBox="0 0 64 64" width="42" height="42">
+                  <polygon points="32,6 40,32 32,26 24,32" fill="#0f172a" />
+                  <polygon points="32,58 40,32 32,38 24,32" fill="#94a3b8" />
+                  <circle cx="32" cy="32" r="3" fill="#0f172a" />
+                </svg>
+              </div>
+
+              <div id="previewScale" class="map-scale-bar">
+                <div class="scale-line"></div>
+                <span id="previewScaleText">0 — 10 km</span>
+              </div>
+
+              <div id="previewLegend" class="map-legend-box"></div>
+            </div>
+
+            <div class="paper-footer">
+              <span id="previewSource">Sumber: Dinas Kesehatan Kabupaten Majene</span>
+              <span id="previewDate"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Leaflet JS -->
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>
