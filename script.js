@@ -25,8 +25,8 @@ const DESA_TO_PKM = {
   "Baruga Dhua": "PKM Banggae II",
   "Baurung": "PKM Lembang",
   "Galung": "PKM Banggae I",
-  "Labuang": "PKM Lembang",
-  "Labuang Utara": "PKM Banggae II",
+  "Labuang": "PKM Banggae II",
+  "Labuang Utara": "PKM Lembang",
   "Lalampanua": "PKM Pamboang",
   "Lamungang Batu": "PKM Malunda",
   "Lembang": "PKM Lembang",
@@ -37,7 +37,7 @@ const DESA_TO_PKM = {
   "Rangas": "PKM Totoli",
   "Sirindu": "PKM Pamboang",
   "Tande": "PKM Banggae II",
-  "Tande Timur": "PKM Lembang",
+  "Tande Timur": "PKM Banggae II",
   "Totoli": "PKM Totoli",
   "Lalatedzong": "PKM Sendana",
   "Leppangang": "PKM Sendana",
@@ -131,6 +131,8 @@ let rawGeojsonData = null;
 const levelSelect = document.getElementById("levelSelect");
 const indicatorSelect = document.getElementById("indicatorSelect");
 const pkmFilter = document.getElementById("pkmFilter");
+const showPkmLabel = document.getElementById("showPkmLabel");
+const showValueLabel = document.getElementById("showValueLabel");
 const resetViewBtn = document.getElementById("resetViewBtn");
 const statusBadge = document.getElementById("statusBadge");
 const summaryTableBody = document.getElementById("summaryTableBody");
@@ -357,10 +359,14 @@ function zoomToPkm(pkmName) {
   }
 }
 
-// Tampilkan Label Nama Puskesmas + Nilai Persentase Capaian di tengah wilayah
+// Tampilkan Label Nama Puskesmas + Nilai Persentase Capaian sesuai checkbox sidebar
 function renderLabels() {
   labelLayer.clearLayers();
   if (!geojsonLayer) return;
+
+  const showName = showPkmLabel ? showPkmLabel.checked : true;
+  const showVal = showValueLabel ? showValueLabel.checked : true;
+  if (!showName && !showVal) return;
 
   const selectedPkm = pkmFilter.value;
   const groupBounds = {};
@@ -385,16 +391,14 @@ function renderLabels() {
         ? val.toFixed(1) + "%"
         : "-";
 
+    const nameHtml = showName ? `<div>${shortName}</div>` : "";
+    const valHtml = showVal ? `<span class="pkm-label-value">${valText}</span>` : "";
+
     L.marker(center, {
       interactive: false,
       icon: L.divIcon({
         className: "pkm-label-icon",
-        html: `
-          <div class="pkm-label-text">
-            ${shortName}
-            <span class="pkm-label-value">${valText}</span>
-          </div>
-        `,
+        html: `<div class="pkm-label-text">${nameHtml}${valHtml}</div>`,
         iconSize: [0, 0]
       })
     }).addTo(labelLayer);
@@ -435,10 +439,12 @@ function updateSidebar() {
   });
 }
 
-// Event Listeners Filter & Warna
+// Event Listeners Filter, Label & Warna
 if (levelSelect) levelSelect.addEventListener("change", renderMap);
 indicatorSelect.addEventListener("change", renderMap);
 pkmFilter.addEventListener("change", renderMap);
+if (showPkmLabel) showPkmLabel.addEventListener("change", renderLabels);
+if (showValueLabel) showValueLabel.addEventListener("change", renderLabels);
 resetViewBtn.addEventListener("click", () => {
   pkmFilter.value = "ALL";
   renderMap();
