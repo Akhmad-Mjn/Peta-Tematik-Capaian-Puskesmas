@@ -108,11 +108,6 @@ const INDICATOR_LABELS = {
 // 3. Inisialisasi Peta Leaflet
 const map = L.map("map").setView([-3.25, 118.92], 10);
 
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-  attribution: "&copy; OpenStreetMap &copy; CARTO",
-  maxZoom: 18
-}).addTo(map);
-
 let geojsonLayer = null;
 let rawGeojsonData = null;
 
