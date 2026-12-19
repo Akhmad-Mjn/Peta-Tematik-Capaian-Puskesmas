@@ -509,3 +509,58 @@ if (downloadTemplateBtn) {
     URL.revokeObjectURL(url);
   });
 }
+
+// Unggah CSV Capaian (otomatis dukung pemisah , atau ; dan desimal , atau .)
+csvInput.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    const text = evt.target.result.replace(/^\uFEFF/, "").trim();
+    const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+    if (lines.length < 2) {
+      alert("File CSV kosong atau tidak memiliki baris data.");
+      return;
+    }
+
+    // Deteksi otomatis pemisah kolom: titik koma (;) atau koma (,)
+    const delimiter = lines[0].includes(";") ? ";" : ",";
+    const headers = lines[0].split(delimiter).map((h) => h.trim());
+    const pkmIdx = headers.findIndex((h) => h.toLowerCase().includes("puskesmas"));
+
+    if (pkmIdx === -1) {
+      alert(
+        "Kolom NAMA_PUSKESMAS tidak ditemukan. Header yang terbaca: " +
+          headers.join(" | ")
+      );
+      return;
+    }
+
+    let updatedCount = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(delimiter).map((c) => c.trim());
+      const pkm = cols[pkmIdx];
+      if (!pkm) continue;
+
+      if (!PKM_DATA[pkm]) PKM_DATA[pkm] = {};
+      headers.forEach((h, idx) => {
+        if (idx !== pkmIdx && cols[idx] !== undefined && cols[idx] !== "") {
+          // Ubah desimal koma (92,4) menjadi titik (92.4)
+          const cleanVal = cols[idx].replace(",", ".");
+          const numVal = Number(cleanVal);
+          if (!Number.isNaN(numVal)) {
+            PKM_DATA[pkm][h] = numVal;
+          }
+        }
+      });
+      updatedCount++;
+    }
+
+    // Reset input agar file yang sama bisa diunggah ulang kapan saja
+    csvInput.value = "";
+    renderMap();
+    alert(`Berhasil memperbarui data untuk ${updatedCount} Puskesmas.`);
+  };
+  reader.readAsText(file);
+});
