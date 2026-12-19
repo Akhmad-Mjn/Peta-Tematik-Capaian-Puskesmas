@@ -507,6 +507,13 @@ if (downloadTemplateBtn) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    alert(
+      "Template CSV berhasil diunduh!\n\n" +
+      "Catatan penting:\n" +
+      "• Jangan mengubah nama Puskesmas pada kolom NAMA_PUSKESMAS.\n" +
+      "• Anda bebas mengganti atau menambah kolom indikator di sebelah kanannya.\n" +
+      "• Hindari penggunaan koma (,) atau titik koma (;) di dalam nama judul kolom."
+    );
   });
 }
 
