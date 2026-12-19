@@ -105,19 +105,37 @@ const INDICATOR_LABELS = {
   cakupan_imunisasi: "Imunisasi Dasar (%)"
 };
 
-// 3. Inisialisasi Peta Leaflet
+// 3. Aturan Warna & Range Default (bisa diubah manual dari panel sidebar)
+let colorRules = [
+  { min: 90, label: "Sangat Baik", color: "#0f766e" },
+  { min: 80, label: "Baik", color: "#22c55e" },
+  { min: 70, label: "Cukup", color: "#eab308" },
+  { min: 60, label: "Kurang", color: "#f97316" },
+  { min: 0, label: "Perlu Perhatian", color: "#ef4444" }
+];
+
+// 4. Inisialisasi Peta Leaflet (Tanpa CARTO / Bebas API Key)
 const map = L.map("map").setView([-3.25, 118.92], 10);
+
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors",
+  maxZoom: 19
+}).addTo(map);
 
 let geojsonLayer = null;
 let rawGeojsonData = null;
 
 // Elemen DOM
+const levelSelect = document.getElementById("levelSelect");
 const indicatorSelect = document.getElementById("indicatorSelect");
 const pkmFilter = document.getElementById("pkmFilter");
 const resetViewBtn = document.getElementById("resetViewBtn");
 const statusBadge = document.getElementById("statusBadge");
 const summaryTableBody = document.getElementById("summaryTableBody");
 const csvInput = document.getElementById("csvInput");
+const colorRulesContainer = document.getElementById("colorRulesContainer");
+const addRuleBtn = document.getElementById("addRuleBtn");
+const applyRulesBtn = document.getElementById("applyRulesBtn");
 
 // Isi dropdown filter Puskesmas
 Object.keys(PKM_DATA).forEach((pkm) => {
@@ -127,20 +145,7 @@ Object.keys(PKM_DATA).forEach((pkm) => {
   pkmFilter.appendChild(opt);
 });
 
-// Fungsi Skala Warna Tematik (Choropleth)
-function getColor(value) {
-  if (value === null || value === undefined || Number.isNaN(value)) return "#cbd5e1";
-  return value >= 90
-    ? "#0f766e"
-    : value >= 80
-    ? "#22c55e"
-    : value >= 70
-    ? "#eab308"
-    : value >= 60
-    ? "#f97316"
-    : "#ef4444";
-}
-
+// Helper Atribut GeoJSON
 function getDesaName(props = {}) {
   return (props.WADMKD || props.NAMOBJ || "").trim();
 }
@@ -156,56 +161,172 @@ function getIndicatorValue(pkmName) {
   return row ? Number(row[key]) : null;
 }
 
+// Data dummy variasi per Desa (konsisten)
+function getDesaValue(desa, pkm, key) {
+  const base = PKM_DATA[pkm] ? Number(PKM_DATA[pkm][key]) : 75;
+  const offset = ((desa.length % 7) - 3) * 1.8;
+  return Math.max(0, Math.min(100, base + offset));
+}
+
+// Hitung rata-rata per Kecamatan dari desa di dalamnya
+function getKecValue(kecName, key) {
+  if (!rawGeojsonData) return null;
+  const matching = rawGeojsonData.features.filter(
+    (f) => (f.properties?.WADMKC || "").trim() === kecName
+  );
+  if (!matching.length) return null;
+  const vals = matching.map((f) => {
+    const desa = getDesaName(f.properties);
+    const pkm = getPkmName(f.properties);
+    return getDesaValue(desa, pkm, key);
+  });
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+// Dapatkan grup & nilai sesuai tingkat tampilan
+function getFeatureGroupInfo(props = {}) {
+  const level = levelSelect ? levelSelect.value : "pkm";
+  const key = indicatorSelect.value;
+  const desa = getDesaName(props);
+  const kec = (props.WADMKC || "-").trim();
+  const pkm = getPkmName(props);
+
+  if (level === "kec") {
+    return {
+      groupKey: kec,
+      label: "Kecamatan " + kec,
+      value: getKecValue(kec, key)
+    };
+  }
+  if (level === "desa") {
+    return {
+      groupKey: desa,
+      label: desa,
+      value: getDesaValue(desa, pkm, key)
+    };
+  }
+  return {
+    groupKey: pkm,
+    label: pkm,
+    value: getIndicatorValue(pkm)
+  };
+}
+
+// Fungsi Warna Tematik Dinamis
+function getColor(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "#cbd5e1";
+  const sorted = [...colorRules].sort((a, b) => b.min - a.min);
+  const matched = sorted.find((r) => value >= r.min);
+  return matched ? matched.color : "#cbd5e1";
+}
+
+// Render Panel Warna & Range di Sidebar
+function renderColorRulesUI() {
+  if (!colorRulesContainer) return;
+  colorRulesContainer.innerHTML = colorRules
+    .map(
+      (rule, idx) => `
+      <div class="rule-row" data-idx="${idx}">
+        <input type="color" class="rule-color" value="${rule.color}" title="Pilih Warna" />
+        <input type="number" class="rule-min" value="${rule.min}" min="0" max="100" step="0.1" title="Batas Minimal (%)" />
+        <input type="text" class="rule-label" value="${rule.label}" placeholder="Label" />
+        <button class="btn-remove-rule" title="Hapus">&times;</button>
+      </div>
+    `
+    )
+    .join("");
+
+  colorRulesContainer.querySelectorAll(".btn-remove-rule").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      if (colorRules.length <= 1) return;
+      const idx = Number(e.target.closest(".rule-row").dataset.idx);
+      colorRules.splice(idx, 1);
+      renderColorRulesUI();
+    });
+  });
+}
+
+// Render Legenda Peta Dinamis
+const legend = L.control({ position: "bottomright" });
+function updateLegend() {
+  const div = document.querySelector(".legend");
+  if (!div) return;
+  const sorted = [...colorRules].sort((a, b) => b.min - a.min);
+
+  let html = "<h4>Kategori Capaian</h4>";
+  sorted.forEach((r, i) => {
+    const rangeText =
+      i === 0
+        ? `≥ ${r.min}%`
+        : `${r.min}–${(sorted[i - 1].min - 0.1).toFixed(1).replace(/\.0$/, "")}%`;
+    html += `<div><i style="background:${r.color}"></i>${rangeText} (${r.label})</div>`;
+  });
+  div.innerHTML = html;
+}
+
+legend.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  setTimeout(updateLegend, 0);
+  return div;
+};
+legend.addTo(map);
+
 // Render Layer GeoJSON
 function renderMap() {
   if (!rawGeojsonData) return;
+  if (geojsonLayer) map.removeLayer(geojsonLayer);
 
-  if (geojsonLayer) {
-    map.removeLayer(geojsonLayer);
-  }
-
+  const level = levelSelect ? levelSelect.value : "pkm";
   const selectedPkm = pkmFilter.value;
   const indicatorKey = indicatorSelect.value;
 
   geojsonLayer = L.geoJSON(rawGeojsonData, {
     style: (feature) => {
-      const pkm = getPkmName(feature.properties);
-      const val = getIndicatorValue(pkm);
+      const props = feature.properties || {};
+      const pkm = getPkmName(props);
+      const info = getFeatureGroupInfo(props);
       const isMatch = selectedPkm === "ALL" || pkm === selectedPkm;
 
       return {
-        fillColor: getColor(val),
-        weight: isMatch ? 1.2 : 0.6,
-        opacity: isMatch ? 1 : 0.35,
-        color: isMatch ? "#ffffff" : "#94a3b8",
-        fillOpacity: isMatch ? 0.82 : 0.15
+        fillColor: getColor(info.value),
+        weight: isMatch ? (level === "desa" ? 1.2 : 0.4) : 0.2,
+        opacity: isMatch ? 1 : 0.25,
+        color: level === "desa" ? "#ffffff" : getColor(info.value),
+        fillOpacity: isMatch ? 0.85 : 0.12
       };
     },
     onEachFeature: (feature, layer) => {
       const props = feature.properties || {};
       const desa = getDesaName(props) || "-";
       const kec = props.WADMKC || "-";
-      const luas = props.LUAS ? Number(props.LUAS).toFixed(2) + " km²" : "-";
       const pkm = getPkmName(props);
-      const val = getIndicatorValue(pkm);
-      const valText = val !== null && !Number.isNaN(val) ? val.toFixed(1) + "%" : "N/A";
+      const info = getFeatureGroupInfo(props);
+      const valText =
+        info.value !== null && !Number.isNaN(info.value)
+          ? info.value.toFixed(1) + "%"
+          : "N/A";
 
       layer.bindPopup(`
-        <div class="popup-title">${desa}</div>
+        <div class="popup-title">${info.label}</div>
         <div class="popup-meta">
+          <b>Desa/Kel:</b> ${desa}<br/>
           <b>Puskesmas:</b> ${pkm}<br/>
           <b>Kecamatan:</b> ${kec}<br/>
-          <b>Luas:</b> ${luas}<br/>
           <b>${INDICATOR_LABELS[indicatorKey]}:</b> ${valText}
         </div>
       `);
 
       layer.on({
         mouseover: (e) => {
-          e.target.setStyle({ weight: 2.5, color: "#0f172a" });
+          const targetGroup = getFeatureGroupInfo(e.target.feature.properties).groupKey;
+          geojsonLayer.eachLayer((lyr) => {
+            if (getFeatureGroupInfo(lyr.feature.properties).groupKey === targetGroup) {
+              lyr.setStyle({ weight: 2, color: "#0f172a" });
+            }
+          });
         },
-        mouseout: (e) => {
-          geojsonLayer.resetStyle(e.target);
+        mouseout: () => {
+          geojsonLayer.resetStyle();
         }
       });
     }
@@ -268,26 +389,8 @@ function updateSidebar() {
   });
 }
 
-// Legenda Peta
-const legend = L.control({ position: "bottomright" });
-legend.onAdd = () => {
-  const div = L.DomUtil.create("div", "legend");
-  const grades = [
-    { label: "≥ 90% (Sangat Baik)", color: "#0f766e" },
-    { label: "80–89% (Baik)", color: "#22c55e" },
-    { label: "70–79% (Cukup)", color: "#eab308" },
-    { label: "60–69% (Kurang)", color: "#f97316" },
-    { label: "< 60% (Perlu Perhatian)", color: "#ef4444" }
-  ];
-  div.innerHTML = "<h4>Kategori Capaian</h4>";
-  grades.forEach((g) => {
-    div.innerHTML += `<div><i style="background:${g.color}"></i>${g.label}</div>`;
-  });
-  return div;
-};
-legend.addTo(map);
-
 // Event Listeners
+if (levelSelect) levelSelect.addEventListener("change", renderMap);
 indicatorSelect.addEventListener("change", renderMap);
 pkmFilter.addEventListener("change", renderMap);
 resetViewBtn.addEventListener("click", () => {
@@ -295,7 +398,27 @@ resetViewBtn.addEventListener("click", () => {
   renderMap();
 });
 
-// Muat GeoJSON Otomatis (jika dijalankan via server lokal / GitHub Pages)
+if (addRuleBtn) {
+  addRuleBtn.addEventListener("click", () => {
+    colorRules.push({ min: 50, label: "Baru", color: "#6366f1" });
+    renderColorRulesUI();
+  });
+}
+
+if (applyRulesBtn) {
+  applyRulesBtn.addEventListener("click", () => {
+    const rows = colorRulesContainer.querySelectorAll(".rule-row");
+    colorRules = Array.from(rows).map((row) => ({
+      color: row.querySelector(".rule-color").value,
+      min: Number(row.querySelector(".rule-min").value),
+      label: row.querySelector(".rule-label").value.trim() || "Kategori"
+    }));
+    updateLegend();
+    renderMap();
+  });
+}
+
+// Muat GeoJSON Otomatis dari GitHub / Server
 fetch("Adm_Majene_Desa.geojson")
   .then((res) => {
     if (!res.ok) throw new Error("File tidak ditemukan");
@@ -310,7 +433,7 @@ fetch("Adm_Majene_Desa.geojson")
     statusBadge.textContent = "Gagal memuat Adm_Majene_Desa.geojson dari server.";
   });
 
-// Unggah CSV Capaian (format header: NAMA_PUSKESMAS,capaian_spm,cakupan_phbs,cakupan_imunisasi)
+// Unggah CSV Capaian (header: NAMA_PUSKESMAS,capaian_spm,cakupan_phbs,cakupan_imunisasi)
 csvInput.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -343,3 +466,6 @@ csvInput.addEventListener("change", (e) => {
   };
   reader.readAsText(file);
 });
+
+// Inisialisasi UI Warna
+renderColorRulesUI();
