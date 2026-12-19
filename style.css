@@ -522,14 +522,13 @@ tbody tr:hover {
 .map-compass {
   position: absolute;
   top: 12px;
-  right: 12px;
+  left: 12px;
   background: rgba(255, 255, 255, 0.88);
   padding: 4px 6px;
   border-radius: 6px;
   text-align: center;
   border: 1px solid #cbd5e1;
 }
-
 .compass-n {
   font-size: 0.72rem;
   font-weight: 800;
