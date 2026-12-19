@@ -1,29 +1,107 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Publik - PETA SEHAT Majene</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Tematik Capaian Puskesmas — Kab. Majene</title>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-
-  <header class="header">
+  <header class="app-header">
     <div>
-      <h1>Dashboard Publik PETA SEHAT</h1>
-      <p>Kabupaten Majene &bull; Integrasi Data Ekspor `.json`</p>
+      <h1>Peta Tematik Capaian Puskesmas</h1>
+      <p>Kabupaten Majene, Provinsi Sulawesi Barat</p>
     </div>
-    <div id="status-badge" class="badge">Memuat data...</div>
+    <div class="header-actions">
+      <label class="btn btn-secondary" for="geojsonInput">
+        Muat GeoJSON
+        <input type="file" id="geojsonInput" accept=".geojson,.json" hidden />
+      </label>
+      <label class="btn btn-primary" for="csvInput">
+        Unggah CSV Capaian
+        <input type="file" id="csvInput" accept=".csv" hidden />
+      </label>
+    </div>
   </header>
 
-  <main class="container">
-    <div class="map-card">
+  <main class="app-layout">
+    <aside class="sidebar">
+      <div class="card">
+        <label for="indicatorSelect" class="field-label">Pilih Indikator</label>
+        <select id="indicatorSelect" class="select-input">
+          <option value="capaian_spm">Capaian SPM (%)</option>
+          <option value="cakupan_phbs">Cakupan PHBS (%)</option>
+          <option value="cakupan_imunisasi">Imunisasi Dasar (%)</option>
+        </select>
+
+        <label for="pkmFilter" class="field-label">Filter Wilayah Puskesmas</label>
+        <select id="pkmFilter" class="select-input">
+          <option value="ALL">Semua Puskesmas (11)</option>
+        </select>
+
+        <button id="resetViewBtn" class="btn btn-outline full-width">
+          Reset Tampilan Peta
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>Ringkasan Wilayah</h2>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">Rata-rata</span>
+            <strong id="avgValue">-</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Tertinggi</span>
+            <strong id="maxValue">-</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Terendah</span>
+            <strong id="minValue">-</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total Desa</span>
+            <strong id="desaCount">82</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <h2>Capaian per Puskesmas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Puskesmas</th>
+                <th>Nilai</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+
+    <section class="map-section">
       <div id="map"></div>
-    </div>
+      <div id="statusBadge" class="status-badge">
+        Memuat Adm_Majene_Desa.geojson...
+      </div>
+    </section>
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
   <script src="script.js"></script>
 </body>
 </html>
