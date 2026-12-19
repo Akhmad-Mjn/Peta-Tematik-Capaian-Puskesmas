@@ -383,7 +383,19 @@ function renderLabels() {
 
   Object.entries(groupBounds).forEach(([pkm, bounds]) => {
     if (!bounds.isValid()) return;
-    const center = bounds.getCenter();
+    let center = bounds.getCenter();
+
+    // Penyesuaian posisi manual per Puskesmas [geserAtasBawah, geserKananKiri]
+    // Angka positif (+) = geser ke ATAS / KANAN
+    // Angka negatif (-) = geser ke BAWAH / KIRI
+    const LABEL_OFFSET = {
+      "PKM Ulumanda": [0.045, 0] // Geser ke atas; naikkan/turunkan angkanya sesuai pasnya
+    };
+
+    if (LABEL_OFFSET[pkm]) {
+      const [dLat, dLng] = LABEL_OFFSET[pkm];
+      center = L.latLng(center.lat + dLat, center.lng + dLng);
+    }
     const shortName = pkm.replace(/^PKM\s+/i, "");
     const val = getIndicatorValue(pkm);
     const valText =
