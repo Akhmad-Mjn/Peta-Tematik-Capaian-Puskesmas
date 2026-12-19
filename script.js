@@ -115,7 +115,7 @@ let colorRules = [
 ];
 
 // 4. Inisialisasi Peta Leaflet (OpenStreetMap Standar — Tanpa API Key)
-const map = L.map("map").setView([-3.25, 118.92], 10);
+const map = L.map("map", { preferCanvas: true }).setView([-3.25, 118.92], 10);
 
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
