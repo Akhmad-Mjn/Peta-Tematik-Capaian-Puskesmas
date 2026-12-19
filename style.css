@@ -98,11 +98,19 @@ body {
   margin-top: 10px;
 }
 
+/* Layout utama: Peta di kiri (1fr), Sidebar di kanan (320px) */
 .app-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 1fr 320px;
   min-height: 0;
+}
+
+.map-section {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  order: 1;
 }
 
 .sidebar {
@@ -112,7 +120,8 @@ body {
   flex-direction: column;
   gap: 12px;
   background: var(--bg);
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  order: 2;
 }
 
 .card {
@@ -150,6 +159,61 @@ body {
   background: #fff;
 }
 
+/* Pengaturan Warna & Range Manual */
+.color-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rule-row {
+  display: grid;
+  grid-template-columns: 36px 70px 1fr 26px;
+  gap: 6px;
+  align-items: center;
+}
+
+.rule-row input[type="color"] {
+  width: 34px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.rule-row input[type="number"],
+.rule-row input[type="text"] {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+
+.btn-remove-rule {
+  background: transparent;
+  border: none;
+  color: #ef4444;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rule-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  flex: 1;
+}
+
+/* Ringkasan Statistik */
 .stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -174,6 +238,7 @@ body {
   color: #0f172a;
 }
 
+/* Tabel Ringkasan */
 .table-card {
   flex: 1;
   display: flex;
@@ -213,12 +278,6 @@ tbody tr {
 
 tbody tr:hover {
   background: #f1f5f9;
-}
-
-.map-section {
-  position: relative;
-  width: 100%;
-  height: 100%;
 }
 
 #map {
@@ -284,64 +343,12 @@ tbody tr:hover {
   }
 
   .map-section {
-    order: -1;
+    order: 1;
   }
 
   .sidebar {
-    border-right: none;
+    order: 2;
+    border-left: none;
     border-top: 1px solid var(--border);
   }
-}
-
-.color-rules {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.rule-row {
-  display: grid;
-  grid-template-columns: 36px 70px 1fr 26px;
-  gap: 6px;
-  align-items: center;
-}
-
-.rule-row input[type="color"] {
-  width: 34px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 2px;
-  cursor: pointer;
-  background: #fff;
-}
-
-.rule-row input[type="number"],
-.rule-row input[type="text"] {
-  width: 100%;
-  padding: 5px 7px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.78rem;
-}
-
-.btn-remove-rule {
-  background: transparent;
-  border: none;
-  color: #ef4444;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rule-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.btn-sm {
-  padding: 6px 10px;
-  font-size: 0.78rem;
-  flex: 1;
 }
