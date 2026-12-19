@@ -114,7 +114,7 @@ let colorRules = [
   { min: 0, label: "Perlu Perhatian", color: "#ef4444" }
 ];
 
-// 4. Inisialisasi Peta Leaflet (OpenStreetMap Standar — Tanpa API Key)
+// 4. Inisialisasi Peta Leaflet (preferCanvas: true agar tidak meleset saat Layout Print)
 const map = L.map("map", { preferCanvas: true }).setView([-3.25, 118.92], 10);
 
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -124,6 +124,7 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 let geojsonLayer = null;
+let labelLayer = L.layerGroup().addTo(map);
 let rawGeojsonData = null;
 
 // Elemen DOM
@@ -339,6 +340,7 @@ function renderMap() {
     zoomToPkm(selectedPkm);
   }
 
+  renderLabels();
   updateSidebar();
 }
 
@@ -353,6 +355,50 @@ function zoomToPkm(pkmName) {
   if (bounds.isValid()) {
     map.fitBounds(bounds, { padding: [24, 24] });
   }
+}
+
+// Tampilkan Label Nama Puskesmas + Nilai Persentase Capaian di tengah wilayah
+function renderLabels() {
+  labelLayer.clearLayers();
+  if (!geojsonLayer) return;
+
+  const selectedPkm = pkmFilter.value;
+  const groupBounds = {};
+
+  geojsonLayer.eachLayer((layer) => {
+    const pkm = getPkmName(layer.feature.properties);
+    if (selectedPkm !== "ALL" && pkm !== selectedPkm) return;
+
+    if (!groupBounds[pkm]) {
+      groupBounds[pkm] = L.latLngBounds();
+    }
+    groupBounds[pkm].extend(layer.getBounds());
+  });
+
+  Object.entries(groupBounds).forEach(([pkm, bounds]) => {
+    if (!bounds.isValid()) return;
+    const center = bounds.getCenter();
+    const shortName = pkm.replace(/^PKM\s+/i, "");
+    const val = getIndicatorValue(pkm);
+    const valText =
+      val !== null && val !== undefined && !Number.isNaN(val)
+        ? val.toFixed(1) + "%"
+        : "-";
+
+    L.marker(center, {
+      interactive: false,
+      icon: L.divIcon({
+        className: "pkm-label-icon",
+        html: `
+          <div class="pkm-label-text">
+            ${shortName}
+            <span class="pkm-label-value">${valText}</span>
+          </div>
+        `,
+        iconSize: [0, 0]
+      })
+    }).addTo(labelLayer);
+  });
 }
 
 // Update Ringkasan & Tabel Sidebar
