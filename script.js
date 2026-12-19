@@ -117,7 +117,6 @@ const pkmFilter = document.getElementById("pkmFilter");
 const resetViewBtn = document.getElementById("resetViewBtn");
 const statusBadge = document.getElementById("statusBadge");
 const summaryTableBody = document.getElementById("summaryTableBody");
-const geojsonInput = document.getElementById("geojsonInput");
 const csvInput = document.getElementById("csvInput");
 
 // Isi dropdown filter Puskesmas
@@ -308,25 +307,8 @@ fetch("Adm_Majene_Desa.geojson")
     renderMap();
   })
   .catch(() => {
-    statusBadge.textContent = "Klik 'Muat GeoJSON' untuk memilih file Adm_Majene_Desa.geojson";
+    statusBadge.textContent = "Gagal memuat Adm_Majene_Desa.geojson dari server.";
   });
-
-// Muat GeoJSON Manual dari Komputer
-geojsonInput.addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (evt) => {
-    try {
-      rawGeojsonData = JSON.parse(evt.target.result);
-      statusBadge.textContent = "GeoJSON dimuat (" + rawGeojsonData.features.length + " desa)";
-      renderMap();
-    } catch {
-      alert("File GeoJSON tidak valid.");
-    }
-  };
-  reader.readAsText(file);
-});
 
 // Unggah CSV Capaian (format header: NAMA_PUSKESMAS,capaian_spm,cakupan_phbs,cakupan_imunisasi)
 csvInput.addEventListener("change", (e) => {
